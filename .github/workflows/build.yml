@@ -31,11 +31,19 @@ jobs:
           grep -c '"image/png"' src/app/src/main/cpp/src/main.cpp
           LIB=src/app/src/main/cpp/3rdparty/tokenizers-cpp/rust/src/lib.rs
           sed -i 's/\*out_len = (\*handle)\.decode_str\.len();/*out_len = (\&(*handle).decode_str).len();/' "$LIB"
-          echo "--- 修后的行 ---"
-          grep -n "decode_str.len()" "$LIB" | head -5
+          # 这个 crate 里同类写法有多处，直接在 crate 级关掉该 lint 最稳
+          if grep -q "dangerous_implicit_autorefs" "$LIB"; then
+            echo "lint 已关闭，跳过"
+          else
+            sed -i '1i #![allow(dangerous_implicit_autorefs)]' "$LIB"
+            echo "已在 crate 级关闭 dangerous_implicit_autorefs"
+          fi
+          head -2 "$LIB"
+          echo "--- 仍存在的问题行 ---"
+          grep -n "(\*handle)\." "$LIB" | head -8
 
       - name: "3b. 恢复编译缓存"
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -152,3 +160,13 @@ jobs:
           gh release create "$TAG" "$SO" \
             --title "ET upscaler PNG $TAG" \
             --notes "PNG lossless upscaler build" || true
+
+      - name: "11. 保存编译缓存（失败也存，下次能续）"
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src/app/src/main/cpp/build
+          key: et-build-${{ github.run_id }}

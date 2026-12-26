@@ -29,6 +29,21 @@ jobs:
           cp main.cpp src/app/src/main/cpp/src/main.cpp
           grep -c "output_png" src/app/src/main/cpp/src/main.cpp
           grep -c '"image/png"' src/app/src/main/cpp/src/main.cpp
+          LIB=src/app/src/main/cpp/3rdparty/tokenizers-cpp/rust/src/lib.rs
+          sed -i 's/\*out_len = (\*handle)\.decode_str\.len();/*out_len = (\&(*handle).decode_str).len();/' "$LIB"
+          echo "--- 修后的行 ---"
+          grep -n "decode_str.len()" "$LIB" | head -5
+
+      - name: "3b. 恢复编译缓存"
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src/app/src/main/cpp/build
+          key: et-build-${{ github.run_id }}
+          restore-keys: |
+            et-build-
 
       - name: "4. 下载高通 QNN SDK"
         run: |

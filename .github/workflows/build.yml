@@ -82,6 +82,20 @@ jobs:
           echo "NDK=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
           ls $ANDROID_HOME/ndk/
 
+      - name: "5b. 配置 Rust 交叉编译"
+        run: |
+          set -e
+          rustup target add aarch64-linux-android
+          rustup target list --installed | grep -i android || true
+          BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          ls $BIN | grep -E "aarch64-linux-android28-clang$|^llvm-ar$" || true
+          {
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/aarch64-linux-android28-clang"
+            echo "CC_aarch64-linux-android=$BIN/aarch64-linux-android28-clang"
+            echo "CXX_aarch64-linux-android=$BIN/aarch64-linux-android28-clang++"
+            echo "AR_aarch64-linux-android=$BIN/llvm-ar"
+          } >> $GITHUB_ENV
+
       - name: "6. 配置 CMake"
         run: |
           set -e

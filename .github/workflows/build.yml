@@ -94,6 +94,7 @@ jobs:
             echo "CC_aarch64-linux-android=$BIN/aarch64-linux-android28-clang"
             echo "CXX_aarch64-linux-android=$BIN/aarch64-linux-android28-clang++"
             echo "AR_aarch64-linux-android=$BIN/llvm-ar"
+            echo "RUSTFLAGS=-A dangerous_implicit_autorefs -A unexpected_cfgs -A unused_variables"
           } >> $GITHUB_ENV
 
       - name: "6. 配置 CMake"

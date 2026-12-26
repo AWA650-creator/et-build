@@ -35,27 +35,45 @@ jobs:
           set -euo pipefail
           V=2.39.0.250926
           URL="https://apigwx-aws.qualcomm.com/qsc/public/v1/api/download/software/sdks/Qualcomm_AI_Runtime_Community/All/$V/v$V.zip"
-          mkdir -p qairt
+          mkdir -p sdk
           if curl -fsSL --retry 2 --max-time 1500 -o qairt.pkg "$URL"; then
-            echo "✅ 官方直链 ok ($(du -h qairt.pkg | cut -f1))"
-            unzip -q qairt.pkg -d qairt
+            echo "官方直链 OK ($(du -h qairt.pkg | cut -f1))"
+            unzip -q qairt.pkg -d sdk
           else
-            echo "⚠️ 官方直链不可用，改用 HuggingFace 镜像 2.36"
+            echo "官方不可用，改用 HF 镜像 2.36"
             curl -fsSL --max-time 2400 -o qairt.pkg \
               "https://huggingface.co/allenH/qairt-engine-package/resolve/main/qairt_2.36.0.tar.gz"
-            tar xzf qairt.pkg -C qairt
+            tar xzf qairt.pkg -C sdk
           fi
-          H=$(find qairt -name QnnInterface.h | head -1)
-          echo "找到 QnnInterface.h: $H"
-          ROOT=$(dirname "$(dirname "$(dirname "$H")")")
+          H=$(find "$PWD/sdk" -name QnnInterface.h | head -1)
+          if [ -z "$H" ]; then
+            echo "::error::SDK 里找不到 QnnInterface.h"
+            find "$PWD/sdk" -maxdepth 5 -type d | head -30
+            exit 1
+          fi
+          ROOT=$(cd "$(dirname "$(dirname "$(dirname "$H")")")" && pwd)
           echo "QNN_SDK_ROOT=$ROOT" >> $GITHUB_ENV
-          echo "SDK 根目录: $ROOT"
-          echo "--- 关键文件检查 ---"
-          ls "$ROOT/lib/aarch64-android/" | head -20 || true
-          for f in libQnnHtpV81Stub.so libQnnHtpV79Stub.so libQnnHtpV75Stub.so; do
-            if [ -f "$ROOT/lib/aarch64-android/$f" ]; then echo "OK  $f"; else echo "MISS $f"; fi
-          done
-          ls "$ROOT/examples/QNN/SampleApp/" || echo "SampleApp 目录不存在"
+          echo "SDK = $ROOT"
+          echo "--- lib/aarch64-android ---"
+          ls "$ROOT/lib/aarch64-android/" | head -20
+          echo "--- examples/QNN/SampleApp ---"
+          ls "$ROOT/examples/QNN/SampleApp/"
+
+      - name: "4b. 预置 SampleApp 并打补丁"
+        run: |
+          set -euo pipefail
+          DST=src/app/src/main/cpp/3rdparty/SampleApp
+          rm -rf "$DST"; mkdir -p "$DST"
+          cp -r "$QNN_SDK_ROOT/examples/QNN/SampleApp/SampleApp/." "$DST/"
+          echo "拷贝完成:"; ls "$DST" | head
+          cd src/app/src/main/cpp
+          if git apply -p1 -v SampleApp.patch; then
+            echo "补丁应用成功"
+          else
+            echo "::warning::补丁未应用，继续（不影响 PNG 输出）"
+          fi
+          echo "--- Utils 目录 ---"
+          ls 3rdparty/SampleApp/src/Utils/ 2>/dev/null | head
 
       - name: "5. 安装 NDK"
         run: |
